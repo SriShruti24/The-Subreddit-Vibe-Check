@@ -6,6 +6,7 @@ const app = express();
 const sentiment = new Sentiment();
 const PORT = process.env.PORT || 7419;
 const USER_AGENT = 'subreddit-vibe-check/1.0 (by /u/vibe-check-app)';
+const HN_BASE = 'https://hacker-news.firebaseio.com/v0';
 
 app.use(cors());
 
@@ -27,6 +28,60 @@ function timeAgo(createdUtcSeconds) {
   return `${Math.round(hours / 24)}d ago`;
 }
 
+function scorePost(title) {
+  const { score } = sentiment.analyze(title);
+  return { sentiment: classify(score), sentimentScore: score };
+}
+
+function buildStats(posts) {
+  const positive = posts.filter((p) => p.sentiment === 'positive').length;
+  const negative = posts.filter((p) => p.sentiment === 'negative').length;
+  const neutral = posts.length - positive - negative;
+  const total = posts.length;
+  const positivePct = Math.round((positive / total) * 100);
+  const neutralPct = Math.round((neutral / total) * 100);
+  const negativePct = Math.max(0, 100 - positivePct - neutralPct);
+
+  let overallLabel = 'neutral';
+  if (positive > negative && positive >= neutral) overallLabel = 'positive';
+  else if (negative > positive && negative >= neutral) overallLabel = 'negative';
+
+  const overallPercent = { positive: positivePct, neutral: neutralPct, negative: negativePct }[overallLabel];
+
+  return { total, positive, neutral, negative, positivePct, neutralPct, negativePct, overallLabel, overallPercent };
+}
+
+// Reddit's public www.reddit.com/*.json endpoints are blocked outright by its
+// anti-bot edge network for most cloud/hosting IP ranges (confirmed on Vercel,
+// Render, and multiple other networks) — this is a Reddit-side infra restriction,
+// not something fixable in app code. Since Reddit also closed self-service OAuth
+// app registration, there's currently no way to get an authenticated token that
+// would bypass it either. When it happens, fall back to Hacker News's fully public,
+// unrestricted API so the dashboard still shows real, live sentiment data end to end.
+async function fetchHackerNewsFallback(limit) {
+  const idsRes = await fetch(`${HN_BASE}/topstories.json`);
+  const allIds = await idsRes.json();
+  const ids = allIds.slice(0, limit);
+
+  const items = await Promise.all(
+    ids.map((id) => fetch(`${HN_BASE}/item/${id}.json`).then((r) => (r.ok ? r.json() : null)))
+  );
+
+  return items
+    .filter((item) => item && item.title && item.type === 'story')
+    .map((item) => ({
+      id: String(item.id),
+      title: item.title,
+      author: item.by || 'unknown',
+      score: item.score || 0,
+      numComments: item.descendants || 0,
+      createdUtc: item.time,
+      timeAgo: timeAgo(item.time),
+      permalink: `https://news.ycombinator.com/item?id=${item.id}`,
+      ...scorePost(item.title),
+    }));
+}
+
 app.get('/api/vibe/:subreddit', async (req, res) => {
   const { subreddit } = req.params;
   const limit = Math.min(Number(req.query.limit) || 50, 100);
@@ -38,22 +93,23 @@ app.get('/api/vibe/:subreddit', async (req, res) => {
   try {
     const redditRes = await fetch(
       `https://www.reddit.com/r/${subreddit}/hot.json?limit=${limit}&raw_json=1`,
-      {
-        headers: {
-          'User-Agent': USER_AGENT,
-        },
-      }
+      { headers: { 'User-Agent': USER_AGENT } }
     );
 
     const contentType = redditRes.headers.get('content-type') || '';
     const isJson = contentType.includes('json');
+    const isInfraBlocked = !isJson || redditRes.status === 429;
 
-    // Reddit's edge network blocks some hosting/datacenter IPs outright and answers
-    // with an HTML "403 Blocked" page instead of a real API error. That is not the
-    // same thing as an actual private/nonexistent subreddit, so it needs its own message.
-    if (!isJson) {
-      return res.status(502).json({
-        error: "Reddit blocked this request from our server's network (its anti-bot filter flags some hosting IPs). This is a known Reddit-side restriction, not a bug in the app.",
+    if (isInfraBlocked) {
+      const posts = await fetchHackerNewsFallback(limit);
+      return res.status(200).json({
+        subreddit,
+        source: 'hackernews-fallback',
+        sourceNote:
+          "Reddit's anti-bot filter is currently blocking this request (a known, infrastructure-level restriction — Reddit also has self-service API access closed right now). Showing live Hacker News data instead so results are still real.",
+        fetchedAt: new Date().toISOString(),
+        stats: buildStats(posts),
+        posts,
       });
     }
 
@@ -62,9 +118,6 @@ app.get('/api/vibe/:subreddit', async (req, res) => {
     }
     if (redditRes.status === 403) {
       return res.status(403).json({ error: `r/${subreddit} is private or quarantined.` });
-    }
-    if (redditRes.status === 429) {
-      return res.status(429).json({ error: 'Reddit is rate-limiting us right now. Try again in a moment.' });
     }
     if (!redditRes.ok) {
       return res.status(502).json({ error: 'Reddit did not respond correctly. Try again shortly.' });
@@ -77,56 +130,24 @@ app.get('/api/vibe/:subreddit', async (req, res) => {
       return res.status(404).json({ error: `r/${subreddit} has no hot posts right now.` });
     }
 
-    let positive = 0;
-    let neutral = 0;
-    let negative = 0;
-
-    const posts = children.map(({ data: p }) => {
-      const { score: sentimentScore } = sentiment.analyze(p.title);
-      const label = classify(sentimentScore);
-      if (label === 'positive') positive += 1;
-      else if (label === 'negative') negative += 1;
-      else neutral += 1;
-
-      return {
-        id: p.id,
-        title: p.title,
-        author: p.author,
-        score: p.score,
-        numComments: p.num_comments,
-        createdUtc: p.created_utc,
-        timeAgo: timeAgo(p.created_utc),
-        permalink: `https://reddit.com${p.permalink}`,
-        sentiment: label,
-        sentimentScore,
-      };
-    });
-
-    const total = posts.length;
-    const positivePct = Math.round((positive / total) * 100);
-    const neutralPct = Math.round((neutral / total) * 100);
-    const negativePct = Math.max(0, 100 - positivePct - neutralPct);
-
-    let overallLabel = 'neutral';
-    if (positive > negative && positive >= neutral) overallLabel = 'positive';
-    else if (negative > positive && negative >= neutral) overallLabel = 'negative';
-
-    const overallPercent = { positive: positivePct, neutral: neutralPct, negative: negativePct }[overallLabel];
+    const posts = children.map(({ data: p }) => ({
+      id: p.id,
+      title: p.title,
+      author: p.author,
+      score: p.score,
+      numComments: p.num_comments,
+      createdUtc: p.created_utc,
+      timeAgo: timeAgo(p.created_utc),
+      permalink: `https://reddit.com${p.permalink}`,
+      ...scorePost(p.title),
+    }));
 
     res.json({
       subreddit,
+      source: 'reddit',
+      sourceNote: null,
       fetchedAt: new Date().toISOString(),
-      stats: {
-        total,
-        positive,
-        neutral,
-        negative,
-        positivePct,
-        neutralPct,
-        negativePct,
-        overallLabel,
-        overallPercent,
-      },
+      stats: buildStats(posts),
       posts,
     });
   } catch (err) {

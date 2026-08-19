@@ -5,6 +5,7 @@ import IdleState from './components/IdleState';
 import LoadingState from './components/LoadingState';
 import ErrorState from './components/ErrorState';
 import OverallVibeCard from './components/OverallVibeCard';
+import FallbackNotice from './components/FallbackNotice';
 import MetricCard from './components/MetricCard';
 import SentimentChart from './components/SentimentChart';
 import Filters from './components/Filters';
@@ -102,13 +103,22 @@ export default function App() {
 
           {status === 'success' && data && (
             <>
-              <OverallVibeCard stats={data.stats} />
+              {data.source === 'hackernews-fallback' && <FallbackNotice message={data.sourceNote} />}
+
+              <OverallVibeCard
+                stats={data.stats}
+                sourceLabel={data.source === 'hackernews-fallback' ? 'Hacker News' : 'Reddit'}
+              />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                 <MetricCard
                   label="Posts Analyzed"
                   value={data.stats.total}
-                  sublabel={`from r/${data.subreddit}`}
+                  sublabel={
+                    data.source === 'hackernews-fallback'
+                      ? `from Hacker News (r/${data.subreddit} unavailable)`
+                      : `from r/${data.subreddit}`
+                  }
                   bg="bg-white"
                 />
                 <MetricCard
@@ -138,7 +148,10 @@ export default function App() {
                   <Filters active={filter} onChange={setFilter} />
                   <SortControl value={sortBy} onChange={setSortBy} />
                 </div>
-                <PostsList posts={visiblePosts} />
+                <PostsList
+                  posts={visiblePosts}
+                  title={data.source === 'hackernews-fallback' ? 'Top Stories' : 'Hot Posts'}
+                />
               </div>
             </>
           )}

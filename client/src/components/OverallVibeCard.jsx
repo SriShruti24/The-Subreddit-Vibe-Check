@@ -1,6 +1,6 @@
-import { SENTIMENT_META, OVERALL_COPY } from '../utils/sentimentTheme';
+import { SENTIMENT_META, overallCopy } from '../utils/sentimentTheme';
 
-export default function OverallVibeCard({ stats }) {
+export default function OverallVibeCard({ stats, sourceLabel }) {
   const meta = SENTIMENT_META[stats.overallLabel];
 
   return (
@@ -12,7 +12,7 @@ export default function OverallVibeCard({ stats }) {
       <div className="p-8 text-center">
         <p className="text-6xl mb-3">{meta.emoji}</p>
         <p className="text-2xl font-extrabold uppercase tracking-wide mb-2">{meta.label}</p>
-        <p className="text-ink/60 font-medium">{OVERALL_COPY[stats.overallLabel]}</p>
+        <p className="text-ink/60 font-medium">{overallCopy(stats.overallLabel, sourceLabel)}</p>
       </div>
     </div>
   );

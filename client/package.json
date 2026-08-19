@@ -11,7 +11,8 @@
   "dependencies": {
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
-    "recharts": "^2.15.0"
+    "recharts": "^2.15.0",
+    "sentiment": "^5.0.2"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.1",
