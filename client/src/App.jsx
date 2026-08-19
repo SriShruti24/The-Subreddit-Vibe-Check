@@ -5,7 +5,6 @@ import IdleState from './components/IdleState';
 import LoadingState from './components/LoadingState';
 import ErrorState from './components/ErrorState';
 import OverallVibeCard from './components/OverallVibeCard';
-import FallbackNotice from './components/FallbackNotice';
 import MetricCard from './components/MetricCard';
 import SentimentChart from './components/SentimentChart';
 import Filters from './components/Filters';
@@ -103,8 +102,6 @@ export default function App() {
 
           {status === 'success' && data && (
             <>
-              {data.source === 'hackernews-fallback' && <FallbackNotice message={data.sourceNote} />}
-
               <OverallVibeCard
                 stats={data.stats}
                 sourceLabel={data.source === 'hackernews-fallback' ? 'This feed' : 'Reddit'}
