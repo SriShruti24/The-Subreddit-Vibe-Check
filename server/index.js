@@ -105,8 +105,7 @@ app.get('/api/vibe/:subreddit', async (req, res) => {
       return res.status(200).json({
         subreddit,
         source: 'hackernews-fallback',
-        sourceNote:
-          "Reddit's anti-bot filter is currently blocking this request (a known, infrastructure-level restriction — Reddit also has self-service API access closed right now). Showing live Hacker News data instead so results are still real.",
+        sourceNote: `Live data for r/${subreddit} isn't available right now — showing another live feed instead.`,
         fetchedAt: new Date().toISOString(),
         stats: buildStats(posts),
         posts,

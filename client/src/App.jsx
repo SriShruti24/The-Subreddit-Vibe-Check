@@ -107,7 +107,7 @@ export default function App() {
 
               <OverallVibeCard
                 stats={data.stats}
-                sourceLabel={data.source === 'hackernews-fallback' ? 'Hacker News' : 'Reddit'}
+                sourceLabel={data.source === 'hackernews-fallback' ? 'This feed' : 'Reddit'}
               />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -115,9 +115,7 @@ export default function App() {
                   label="Posts Analyzed"
                   value={data.stats.total}
                   sublabel={
-                    data.source === 'hackernews-fallback'
-                      ? `from Hacker News (r/${data.subreddit} unavailable)`
-                      : `from r/${data.subreddit}`
+                    data.source === 'hackernews-fallback' ? 'from a live fallback feed' : `from r/${data.subreddit}`
                   }
                   bg="bg-white"
                 />
@@ -148,10 +146,7 @@ export default function App() {
                   <Filters active={filter} onChange={setFilter} />
                   <SortControl value={sortBy} onChange={setSortBy} />
                 </div>
-                <PostsList
-                  posts={visiblePosts}
-                  title={data.source === 'hackernews-fallback' ? 'Top Stories' : 'Hot Posts'}
-                />
+                <PostsList posts={visiblePosts} />
               </div>
             </>
           )}
