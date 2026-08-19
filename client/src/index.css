@@ -1,0 +1,112 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');
+
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Poppins', system-ui, -apple-system, sans-serif;
+
+  --color-cream: #f8f6f0;
+  --color-ink: #111111;
+  --color-cta: #ff4b4b;
+  --color-yellow: #ffe66d;
+  --color-teal: #66cdbd;
+  --color-salmon: #ffb09f;
+}
+
+/* Everything below must live inside Tailwind's cascade layers — unlayered CSS
+   always outranks layered CSS regardless of specificity, which would otherwise
+   silently defeat Tailwind utilities like mx-auto. */
+@layer base {
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-cream);
+    background-image: radial-gradient(#c8c5be 1.2px, transparent 1.2px);
+    background-size: 28px 28px;
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--color-cream);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #d8d5cd;
+    border-radius: 8px;
+    border: 2px solid var(--color-cream);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #c8c5be;
+  }
+}
+
+@layer components {
+  /* Hard-edged neo-brutalist shadow/border utilities, shared by every card and button */
+  .hard-border {
+    border: 2px solid var(--color-ink);
+  }
+
+  .hard-shadow {
+    box-shadow: 6px 6px 0 var(--color-ink);
+  }
+
+  .hard-shadow-sm {
+    box-shadow: 3px 3px 0 var(--color-ink);
+  }
+
+  /* Buttons and interactive cards physically move toward their shadow on press */
+  .tactile {
+    transition: transform 120ms ease, box-shadow 120ms ease;
+  }
+
+  .tactile:hover {
+    transform: translate(2px, 2px);
+    box-shadow: 3px 3px 0 var(--color-ink);
+  }
+
+  .tactile:active {
+    transform: translate(5px, 5px);
+    box-shadow: 0 0 0 var(--color-ink);
+  }
+
+  .tactile-sm {
+    transition: transform 120ms ease, box-shadow 120ms ease;
+  }
+
+  .tactile-sm:hover {
+    transform: translate(1px, 1px);
+    box-shadow: 2px 2px 0 var(--color-ink);
+  }
+
+  .tactile-sm:active {
+    transform: translate(3px, 3px);
+    box-shadow: 0 0 0 var(--color-ink);
+  }
+
+  .lift-on-hover {
+    transition: transform 150ms ease;
+  }
+
+  .lift-on-hover:hover {
+    transform: translateY(-2px);
+  }
+}
